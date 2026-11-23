@@ -6,8 +6,9 @@
 // - Face blocks: Happy vs. Sad facial expressions from the MPI FACES database (4-row asterisk mask)
 // - Word blocks: Positive vs. Negative German words (single-row '********' mask)
 //
-// Catch trials (5% of trials): No auditory prime is presented during the 1000 ms fixation cross;
-// participants must withhold their response to the subsequent visual target.
+// Catch trials (5% of trials): A dedicated neutral catch tone ('Catch Trial Sound.wav') is presented
+// instead of an environmental sound during the 1000 ms fixation cross; participants must withhold
+// their response to the subsequent visual target.
 
 const jsPsych = initJsPsych({
     on_finish: function () {
@@ -44,7 +45,7 @@ const PRMS = {
     nblks_prac: 1, // practice blocks per target type (2 total)
     nblks_exp: 3, // experimental blocks per target type (6 total = 480 exp trials)
     nblks_total: 8, // 2 practice + 6 experimental blocks
-    catch_prop: 0.05, // 5% catch trials (no auditory prime -> withhold response)
+    catch_prop: 0.05, // 5% catch trials (catch tone -> withhold response)
     catch_min_gap: 1, // minimum number of go trials between catch trials (1 = never back-to-back; also never Trial 1)
     prime_dur: 1000, // simultaneous fixation cross + auditory prime duration in ms
     target_dur: 150, // visual target duration in ms before mask onset
@@ -56,7 +57,7 @@ const PRMS = {
         "Falsch!",
         "Zu langsam!",
         "Zu schnell!",
-        "Falsch! Kein Sound – bitte nicht reagieren!",
+        "Falsch! Signalton – bitte nicht reagieren!",
     ],
     iti: 500, // blank white inter-trial interval in ms
     sound_check_gap: 500, // gap between sounds during sound check in ms
@@ -117,34 +118,34 @@ jsPsych.data.addProperties({
 ////////////////////////////////////////////////////////////////////////
 //                           Stimulus Sets                            //
 ////////////////////////////////////////////////////////////////////////
-// Auditory primes (Environmental Sounds: 8 positive, 8 negative)
-// Replace placeholder .wav files in sounds/positive/ and sounds/negative/ when final files arrive
+// Auditory primes (Environmental Sounds: 8 positive, 8 negative + 1 catch tone)
 const SOUNDS = {
     positive: [
-        { name: "laughter", file: "sounds/positive/laughter.wav" },
+        { name: "laughter", file: "sounds/positive/laugh.wav" },
         { name: "guitar", file: "sounds/positive/guitar.wav" },
         { name: "drum", file: "sounds/positive/drum.wav" },
-        { name: "human_whistle", file: "sounds/positive/human_whistle.wav" },
+        { name: "human_whistle", file: "sounds/positive/whistlehuman.wav" },
         { name: "river", file: "sounds/positive/river.wav" },
         { name: "rain", file: "sounds/positive/rain.wav" },
         { name: "canary", file: "sounds/positive/canary.wav" },
         { name: "piano", file: "sounds/positive/piano.wav" },
     ],
     negative: [
-        { name: "machine_gun", file: "sounds/negative/machine_gun.wav" },
-        { name: "mosquito", file: "sounds/negative/mosquito.wav" },
+        { name: "machine_gun", file: "sounds/negative/machinegun.wav" },
+        { name: "mosquito", file: "sounds/negative/mosquitos.wav" },
         { name: "baby", file: "sounds/negative/baby.wav" },
-        { name: "snoring", file: "sounds/negative/snoring.wav" },
-        { name: "fire_truck", file: "sounds/negative/fire_truck.wav" },
-        { name: "throat_clearing", file: "sounds/negative/throat_clearing.wav" },
+        { name: "snoring", file: "sounds/negative/snore.wav" },
+        { name: "fire_truck", file: "sounds/negative/firetruck.wav" },
+        { name: "throat_clearing", file: "sounds/negative/clearingthroat.wav" },
         { name: "car", file: "sounds/negative/car.wav" },
         { name: "cannon", file: "sounds/negative/cannon.wav" },
     ],
+    catch: { name: "catch_tone", file: "sounds/Catch Trial Sound.wav" },
 };
 
 // Visual word targets (8 positive, 8 negative German words)
 const WORDS = {
-    positive: ["Freude", "Lachen", "sonnig", "Euphorie", "ehrlich", "genießen", "Juwel", "Glück"],
+    positive: ["Freude", "lieben", "sonnig", "Euphorie", "ehrlich", "genießen", "Juwel", "Glück"],
     negative: ["Henker", "verletzt", "Fieber", "grausam", "Mord", "Elend", "Qual", "töten"],
 };
 
@@ -172,7 +173,7 @@ const FACES = {
     ],
 };
 
-const ALL_SOUND_FILES = [...SOUNDS.positive, ...SOUNDS.negative].map((s) => s.file);
+const ALL_SOUND_FILES = [...SOUNDS.positive, ...SOUNDS.negative, SOUNDS.catch].map((s) => s.file);
 const ALL_FACE_FILES = [...FACES.positive, ...FACES.negative].map((f) => f.file);
 
 // Pre-decoded HTMLImageElement cache for synchronous zero-flicker canvas drawing
@@ -316,20 +317,49 @@ const TASK_INSTRUCTIONS1 = {
     post_trial_gap: 500,
 };
 
+const CATCH_TONE_INTRO = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: function () {
+        let html = `<div style="max-width:900px; margin:auto; text-align:center; font-size:${PRMS.instruction_fontsize}px; line-height:1.7;">`;
+        html += "<h2>Wichtiger Hinweis: Durchgänge mit Signalton</h2>";
+        html += "In einigen wenigen Durchgängen wird während des Fixationskreuzes anstelle eines positiven oder negativen Geräuschs ";
+        html += "ein gleichmäßiger <b>Signalton (tiefer Ton)</b> abgespielt!<br><br>";
+        html += "Immer dann, wenn du diesen <b>Signalton</b> hörst, darfst du auf den nachfolgenden visuellen Zielreiz ";
+        html += "<b>NICHT reagieren</b> (drücke keine Taste und warte kurz, bis der nächste Durchgang startet).<br><br>";
+        html += "<b>Drücke eine beliebige Taste, um dir den Signalton einmal als Beispiel anzuhören.</b>";
+        html += "</div>";
+        return html;
+    },
+    post_trial_gap: 500,
+};
+
+const CATCH_TONE_EXAMPLE = {
+    type: jsPsychAudioKeyboardResponse,
+    stimulus: SOUNDS.catch.file,
+    choices: "NO_KEYS",
+    response_ends_trial: false,
+    trial_ends_after_audio: true,
+    post_trial_gap: PRMS.sound_check_gap,
+    prompt: '<div style="text-align:center; font-size:40px; font-weight:bold; font-family:monospace;">Signalton (Nicht reagieren!)</div>',
+    data: {
+        stim: "CatchToneCheck",
+        sound_name: SOUNDS.catch.name,
+        sound_valence: "catch",
+    },
+};
+
 const TASK_INSTRUCTIONS2 = {
     type: jsPsychHtmlKeyboardResponse,
     stimulus: function () {
         let html = `<div style="max-width:900px; margin:auto; text-align:center; font-size:${PRMS.instruction_fontsize}px; line-height:1.7;">`;
-        html += "<h2>Wichtiger Hinweis &amp; Tastenzuordnung</h2>";
-        html += "<b>ACHTUNG – Durchgänge ohne Sound:</b><br>";
-        html += "In einigen wenigen Durchgängen wird während des Fixationskreuzes <b>kein Geräusch</b> abgespielt!<br>";
-        html += "Immer dann, wenn du <b>keinen Sound</b> gehört hast, darfst du auf den nachfolgenden visuellen Zielreiz ";
-        html += "<b>NICHT reagieren</b> (drücke keine Taste und warte kurz, bis der nächste Durchgang startet).<br><br>";
-        html += "Wenn du ein Geräusch gehört hast, antworte so schnell und genau wie möglich mit folgenden Tasten:<br><br>";
+        html += "<h2>Tastenzuordnung</h2>";
+        html += "Wenn du ein <b>positives oder negatives Geräusch</b> gehört hast, klassifiziere den nachfolgenden visuellen Zielreiz ";
+        html += "so schnell und genau wie möglich mit folgenden Tasten:<br><br>";
         const left_key = PRMS.key_pair[0].toUpperCase();
         const right_key = PRMS.key_pair[1].toUpperCase();
         html += get_mapping_html(null);
-        html += `<br>Lege deinen linken Zeigefinger auf <b>„${left_key}“</b> und deinen rechten Zeigefinger auf <b>„${right_key}“</b>.<br><br>`;
+        html += "<br>Wenn du stattdessen den <b>Signalton</b> gehört hast &rarr; <b>NICHT reagieren!</b><br><br>";
+        html += `Lege deinen linken Zeigefinger auf <b>„${left_key}“</b> und deinen rechten Zeigefinger auf <b>„${right_key}“</b>.<br><br>`;
         html += "<b>Drücke eine beliebige Taste, um zu beginnen.</b>";
         html += "</div>";
         return html;
@@ -354,7 +384,7 @@ function phase_intro_screen(target_type, phase_num) {
             html += `<h2>${title}</h2>`;
             html += `${target_desc}<br><br>`;
             html += `${get_mapping_html(target_type)}<br>`;
-            html += "Denke daran: Wenn zuvor <b>kein Sound</b> zu hören war, <b>nicht reagieren</b>!<br><br>";
+            html += "Denke daran: Wenn zuvor der <b>Signalton</b> zu hören war, <b>nicht reagieren</b>!<br><br>";
             html += `Es folgt zunächst ein kurzer Übungsblock mit <b>${PRMS.ntrls_prac} Durchgängen</b>.<br><br>`;
             html += "<b>Drücke eine beliebige Taste, um den Übungsblock zu starten.</b>";
             html += "</div>";
@@ -373,7 +403,7 @@ function practice_end_screen(target_type) {
             html += "<h2>Übung beendet!</h2>";
             html += `Nun folgen <b>${PRMS.nblks_exp} Experimentalblöcke</b> (${task_label}) mit jeweils ${PRMS.ntrls_exp} Durchgängen.<br><br>`;
             html += `${get_mapping_html(target_type)}<br>`;
-            html += "Denke daran: Wenn zuvor <b>kein Sound</b> zu hören war, <b>nicht reagieren</b>!<br><br>";
+            html += "Denke daran: Wenn zuvor der <b>Signalton</b> zu hören war, <b>nicht reagieren</b>!<br><br>";
             html += "<b>Drücke eine beliebige Taste, um fortzufahren.</b>";
             html += "</div>";
             return html;
@@ -406,7 +436,7 @@ function block_start_screen(target_type) {
             let html = `<div style="max-width:900px; margin:auto; text-align:center; font-size:${PRMS.instruction_fontsize}px; line-height:1.7;">`;
             html += `<h2>Block ${PRMS.cexp_blk} von ${PRMS.nblks_exp * 2} (${task_label})</h2><br>`;
             html += `${get_mapping_html(target_type)}<br>`;
-            html += "Kein Sound gehört &rarr; <b>Nicht reagieren!</b><br><br>";
+            html += "Signalton gehört &rarr; <b>Nicht reagieren!</b><br><br>";
             html += "Versuche weiterhin so schnell und so genau wie möglich zu reagieren.<br><br>";
             html += "<b>Drücke eine beliebige Taste, um den Block zu starten.</b>";
             html += "</div>";
@@ -487,8 +517,7 @@ let active_prime_player = null;
 let prime_trial_active = false;
 let mask_timeout_id = null;
 
-// Stage 1: Simultaneous central '+' fixation cross and auditory prime for 1000 ms
-// (On catch trials, only the central '+' fixation cross is presented in silence)
+// Stage 1: Simultaneous central '+' fixation cross and auditory prime (or catch tone) for 1000 ms
 const PRIME_FIXATION = {
     type: jsPsychCanvasKeyboardResponse,
     canvas_size: CANVAS_SIZE,
@@ -536,7 +565,7 @@ function code_trial() {
     let rt = null;
 
     if (dat.trial_go_nogo === "catch") {
-        // Catch trial (no sound): withholding response is correct
+        // Catch trial (catch tone): withholding response is correct
         if (dat.response === null) {
             corr_code = 1; // correctly withheld
             rt = null;
@@ -799,7 +828,7 @@ function generate_trial_table(ntrls, target_type, block_category, phase) {
         }
     }
 
-    // 2. Catch trials (5%): no auditory prime, balanced across target valence
+    // 2. Catch trials (5%): dedicated catch tone, balanced across target valence
     const catch_valences = [];
     for (let i = 0; i < Math.floor(n_catch / 2); i++) {
         catch_valences.push("positive", "negative");
@@ -856,9 +885,9 @@ function generate_trial_table(ntrls, target_type, block_category, phase) {
             trial.prime_file = sound.file;
             prev_prime_stim = sound.name;
         } else {
-            trial.prime_stim = "none";
-            trial.prime_file = "none";
-            prev_prime_stim = "none";
+            trial.prime_stim = SOUNDS.catch.name;
+            trial.prime_file = SOUNDS.catch.file;
+            prev_prime_stim = SOUNDS.catch.name;
         }
 
         if (target_type === "word") {
@@ -934,8 +963,12 @@ function generate_exp() {
         exp.push(generate_sound_check_timeline());
     }
 
-    // General task instructions
+    // General task instructions + catch-tone demonstration
     exp.push(TASK_INSTRUCTIONS1);
+    exp.push(CATCH_TONE_INTRO);
+    if (!SIMULATION_MODE) {
+        exp.push(CATCH_TONE_EXAMPLE);
+    }
     exp.push(TASK_INSTRUCTIONS2);
 
     // Blockwise manipulation of target type (Faces vs. Words)

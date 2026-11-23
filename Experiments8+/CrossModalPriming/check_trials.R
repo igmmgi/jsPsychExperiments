@@ -43,7 +43,7 @@ required_cols <- c(
 pos_sounds <- c("laughter", "guitar", "drum", "human_whistle", "river", "rain", "canary", "piano")
 neg_sounds <- c("machine_gun", "mosquito", "baby", "snoring", "fire_truck", "throat_clearing", "car", "cannon")
 
-pos_words <- c("Freude", "Lachen", "sonnig", "Euphorie", "ehrlich", "genießen", "Juwel", "Glück")
+pos_words <- c("Freude", "lieben", "sonnig", "Euphorie", "ehrlich", "genießen", "Juwel", "Glück")
 neg_words <- c("Henker", "verletzt", "Fieber", "grausam", "Mord", "Elend", "Qual", "töten")
 
 pos_faces <- c(
@@ -220,9 +220,9 @@ for (idx in seq_along(sim_files)) {
     expected_cong <- ifelse(go_df$prime_valence == go_df$target_valence, "congruent", "incongruent")
     assert_test(paste(fname, "- Congruency matches prime_valence == target_valence"), all(go_df$congruency == expected_cong))
     assert_test(
-        paste(fname, "- Catch trial metadata clean"),
+        paste(fname, "- Catch trial metadata clean (prime_stim == 'catch_tone')"),
         all(catch_df$prime_valence == "catch") &&
-            all(catch_df$prime_stim == "none") &&
+            all(catch_df$prime_stim == "catch_tone") &&
             all(catch_df$congruency == "catch") &&
             all(catch_df$corr_resp == "none")
     )
