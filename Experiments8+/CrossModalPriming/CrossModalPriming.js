@@ -16,7 +16,7 @@ const jsPsych = initJsPsych({
             // TODO: Insert SONA experiment_id and credit_token when active
             // window.location.assign(
             //     "https://uni-tuebingen.sona-systems.com/webstudy_credit.aspx?experiment_id=XXXX&credit_token=XXXX&survey_code=" +
-            //         jsPsych.data.urlVariables().sona_id,
+            //         encodeURIComponent(jsPsych.data.urlVariables().sona_id),
             // );
         }
     },
@@ -34,7 +34,10 @@ const CANVAS_SIZE = [720, 1024]; // [height, width]
 const DIR_NAME = get_dir_name();
 const EXP_NAME = get_file_name();
 const VP_NUM = get_time();
-const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
+const IS_LOCAL_HOST = ["localhost", "127.0.0.1", "[::1]", ""].includes(window.location.hostname);
+const RAW_SIMULATE = jsPsych.data.urlVariables().simulate;
+const SIMULATION_MODE =
+    IS_LOCAL_HOST && (RAW_SIMULATE === "data-only" || RAW_SIMULATE === "visual") ? RAW_SIMULATE : null;
 
 ////////////////////////////////////////////////////////////////////////
 //                           Exp Parameters                           //
@@ -88,7 +91,8 @@ const PRMS = {
 // Version 2: Faces -> Words | F = Negativ, J = Positiv
 // Version 3: Words -> Faces | F = Positiv, J = Negativ
 // Version 4: Words -> Faces | F = Negativ, J = Positiv
-const VERSION = Number(jsPsych.data.urlVariables().version) || get_random_int(1, 4);
+const URL_VERSION = Number(jsPsych.data.urlVariables().version);
+const VERSION = [1, 2, 3, 4].includes(URL_VERSION) ? URL_VERSION : get_random_int(1, 4);
 
 if (VERSION === 1) {
     PRMS.target_type_order = ["face", "word"];

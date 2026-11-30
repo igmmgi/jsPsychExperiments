@@ -35,8 +35,13 @@ const CANVAS_SIZE = [720, 1024]; // [height, width]
 const DIR_NAME = get_dir_name();
 const EXP_NAME = get_file_name();
 const VP_NUM = get_time();
-const PARTICIPANT_ID = jsPsych.data.urlVariables().PROLIFIC_PID || jsPsych.data.urlVariables().prolific_pid || `P_${VP_NUM}`;
-const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
+const RAW_PID = jsPsych.data.urlVariables().PROLIFIC_PID || jsPsych.data.urlVariables().prolific_pid || "";
+const SAFE_PID = String(RAW_PID).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+const PARTICIPANT_ID = SAFE_PID || `P_${VP_NUM}`;
+const IS_LOCAL_HOST = ["localhost", "127.0.0.1", "[::1]", ""].includes(window.location.hostname);
+const RAW_SIMULATE = jsPsych.data.urlVariables().simulate;
+const SIMULATION_MODE =
+    IS_LOCAL_HOST && (RAW_SIMULATE === "data-only" || RAW_SIMULATE === "visual") ? RAW_SIMULATE : null;
 
 ////////////////////////////////////////////////////////////////////////
 //                   Counterbalancing & Versions                      //
@@ -45,7 +50,8 @@ const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
 // Version 2: Aff-First, Q = Blue, P = Red
 // Version 3: Neg-First, Q = Red,  P = Blue
 // Version 4: Neg-First, Q = Blue, P = Red
-const VERSION = Number(jsPsych.data.urlVariables().version) || Math.floor(Math.random() * 4) + 1;
+const URL_VERSION = Number(jsPsych.data.urlVariables().version);
+const VERSION = [1, 2, 3, 4].includes(URL_VERSION) ? URL_VERSION : Math.floor(Math.random() * 4) + 1;
 
 const ORDER_LABEL = (VERSION === 1 || VERSION === 2) ? "Aff_First" : "Neg_First";
 const KEY_MAPPING_LABEL = (VERSION === 1 || VERSION === 3) ? "Q_Red_P_Blue" : "Q_Blue_P_Red";

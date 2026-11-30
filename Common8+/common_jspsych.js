@@ -10,19 +10,6 @@ function filter_data_pavlovia(
     }
 }
 
-function password(psw) {
-    let correct = false;
-    $.ajax({
-        url: "/Common7+/password.php",
-        type: "POST",
-        async: false,
-        data: { password: psw },
-    }).done(function (data) {
-        correct = data;
-    });
-    return correct;
-}
-
 function save_data_server(
     url,
     filename,
@@ -200,6 +187,10 @@ function mouse_cursor(show) {
 }
 
 function check_vp_info_form(alert_language = "en", alert_message = "") {
+    if (typeof alert_language === "object" && alert_language !== null) {
+        alert_message = alert_language.alert_message || "";
+        alert_language = alert_language.alert_language || "en";
+    }
     // get age, gender, handedness and VPs consent
     if (alert_message === "") {
         if (alert_language === "en") {

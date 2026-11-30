@@ -45,7 +45,8 @@ const PRMS = {
 };
 
 // 2 versions (counterbalancing speaker validity)
-const VERSION = Number(jsPsych.data.urlVariables().version) || 1;
+const URL_VERSION = Number(jsPsych.data.urlVariables().version);
+const VERSION = [1, 2].includes(URL_VERSION) ? URL_VERSION : 1;
 jsPsych.data.addProperties({
     version: VERSION,
     series: "SpeakerSpecificInduceDiagnostic",
@@ -543,7 +544,10 @@ const AUDIO_QUESTION = {
 };
 
 // URL variable to toggle simulation mode: e.g., ?simulate=data-only or ?simulate=visual
-const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
+const IS_LOCAL_HOST = ["localhost", "127.0.0.1", "[::1]", ""].includes(window.location.hostname);
+const RAW_SIMULATE = jsPsych.data.urlVariables().simulate;
+const SIMULATION_MODE =
+    IS_LOCAL_HOST && (RAW_SIMULATE === "data-only" || RAW_SIMULATE === "visual") ? RAW_SIMULATE : null;
 
 const DIR_NAME = get_dir_name();
 const EXP_NAME = get_file_name();

@@ -1,0 +1,18 @@
+# Disable directory browsing across all experiment and stimulus folders
+Options -Indexes
+
+# Block HTTP access to git metadata and all participant data folders
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)(\.git|data|data_sim|data_rating|interaction|interaction_data|code)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "(\.R$|\.Rhistory$|^\.eslintrc\.json$|^\.jshintrc$|^\.prettierrc$|^\.gitignore$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>

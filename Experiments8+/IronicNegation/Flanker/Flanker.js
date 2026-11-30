@@ -34,8 +34,13 @@ const CANVAS_SIZE = [720, 1024]; // [height, width]
 const DIR_NAME = get_dir_name();
 const EXP_NAME = get_file_name();
 const VP_NUM = get_time();
-const PARTICIPANT_ID = jsPsych.data.urlVariables().PROLIFIC_PID || jsPsych.data.urlVariables().prolific_pid || `P_${VP_NUM}`;
-const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
+const RAW_PID = jsPsych.data.urlVariables().PROLIFIC_PID || jsPsych.data.urlVariables().prolific_pid || "";
+const SAFE_PID = String(RAW_PID).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+const PARTICIPANT_ID = SAFE_PID || `P_${VP_NUM}`;
+const IS_LOCAL_HOST = ["localhost", "127.0.0.1", "[::1]", ""].includes(window.location.hostname);
+const RAW_SIMULATE = jsPsych.data.urlVariables().simulate;
+const SIMULATION_MODE =
+    IS_LOCAL_HOST && (RAW_SIMULATE === "data-only" || RAW_SIMULATE === "visual") ? RAW_SIMULATE : null;
 
 ////////////////////////////////////////////////////////////////////////
 //                   Counterbalancing & Versions                      //
@@ -43,7 +48,8 @@ const SIMULATION_MODE = jsPsych.data.urlVariables().simulate || null;
 // Version 1: Affirmative First (Phase 1 = Affirmative, Phase 2 = Negation)
 // Version 2: Negation First (Phase 1 = Negation, Phase 2 = Affirmative)
 // Key mapping is spatially compatible and invariant: Q = Left, P = Right
-const VERSION = Number(jsPsych.data.urlVariables().version) || (Math.random() < 0.5 ? 1 : 2);
+const URL_VERSION = Number(jsPsych.data.urlVariables().version);
+const VERSION = [1, 2].includes(URL_VERSION) ? URL_VERSION : Math.random() < 0.5 ? 1 : 2;
 
 const ORDER_LABEL = (VERSION === 1) ? "Aff_First" : "Neg_First";
 const KEY_MAPPING_LABEL = "Q_Left_P_Right";
