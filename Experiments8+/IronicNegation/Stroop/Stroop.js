@@ -60,11 +60,11 @@ const PHASE2_INSTRUCTION = (ORDER_LABEL === "Aff_First") ? "Negation" : "Affirma
 // Pre-registered instruction texts and post-error reminder phrases (Table 1)
 const INSTRUCTION_TEXTS = {
     Affirmative: {
-        full: "Focus on the font ink colour. Pay attention to whether the display colour is red or blue.",
-        reminder: "Remember: respond to the font ink colour.",
+        full: "Respond to the font ink-colour. Pay attention to whether the display colour is red or blue.",
+        reminder: "Remember: respond to the font ink-colour.",
     },
     Negation: {
-        full: "Focus on the font ink colour. Do NOT pay attention to the meaning of the written word.",
+        full: "Do NOT respond to the meaning of the written word. Pay attention to whether the display colour is red or blue.",
         reminder: "Remember: do NOT respond to the written word.",
     },
 };

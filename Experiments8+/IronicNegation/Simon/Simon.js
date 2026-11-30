@@ -61,11 +61,11 @@ const PHASE2_INSTRUCTION = (ORDER_LABEL === "Aff_First") ? "Negation" : "Affirma
 // Pre-registered instruction texts and post-error reminder phrases (Table 1)
 const INSTRUCTION_TEXTS = {
     Affirmative: {
-        full: "Focus on the square’s colour. Pay attention to whether the square is red or blue.",
+        full: "Do respond to the square’s colour feature – pay attention whether it is red or blue.",
         reminder: "Remember: respond to the square’s colour.",
     },
     Negation: {
-        full: "Focus on the square’s colour. Do NOT pay attention to whether the square is on the left or right.",
+        full: "Do NOT respond to the square’s left/right location– pay attention whether it is red or blue.",
         reminder: "Remember: do NOT respond to the square’s location.",
     },
 };
