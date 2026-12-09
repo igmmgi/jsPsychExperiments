@@ -38,6 +38,8 @@ for (f in files) {
       n_total = n(),
       n_inducer = sum(item_type == "inducer"),
       n_diagnostic = sum(item_type == "diagnostic"),
+      n_catch = sum(item_type == "catch"),
+      pct_catch = round(100 * n_catch / n_total, 1),
       .groups = "drop"
     )
   cat("Trials per Block:\n")
@@ -61,19 +63,29 @@ for (f in files) {
   print(as.data.frame(prop_check))
   cat("\n")
 
-  # Breakdown by Speaker Gender
-  cat("Breakdown by Speaker Gender within each Half:\n")
+  # Breakdown by Speaker Gender (Face vs Voice)
+  cat("Breakdown by Face Gender & Voice Gender within each Half:\n")
   gender_check <- exp_dat %>%
-    group_by(exp_half, half_congruency, gender, item_type, comp) %>%
+    group_by(exp_half, half_congruency, gender, voice_gender, item_type, comp) %>%
     summarise(n = n(), .groups = "drop") %>%
     pivot_wider(names_from = comp, values_from = n, values_fill = 0) %>%
     mutate(pct_comp = round(100 * comp / (comp + incomp), 1))
   print(as.data.frame(gender_check))
   cat("\n")
 
-  # Token balance check
-  cat("Video Token Balance (distinct video counts):\n")
+  # Catch video total exposure across all 8 experimental blocks
+  cat("Catch Video Token Balance (across all 8 experimental blocks):\n")
+  catch_counts <- exp_dat %>%
+    filter(item_type == "catch") %>%
+    group_by(stim_modality, gender, voice_gender, comp, video) %>%
+    summarise(reps = n(), .groups = "drop")
+  print(as.data.frame(catch_counts))
+  cat("\n")
+
+  # Go Video Token Balance per Half
+  cat("Go Video Token Balance (inducer & diagnostic per half):\n")
   video_counts <- exp_dat %>%
+    filter(item_type != "catch") %>%
     group_by(exp_half, half_congruency, item_type, comp, video) %>%
     summarise(reps = n(), .groups = "drop")
   print(as.data.frame(video_counts))

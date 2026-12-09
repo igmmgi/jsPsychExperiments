@@ -3,6 +3,7 @@
 // Participants always respond to the VOICE (Ja/Nein)
 // Inducer items: Thumb gestures (manipulated across experiment halves: MC vs. MI)
 // Diagnostic items: Head gestures (unbiased: 50% congruent, 50% incongruent in both halves)
+// Catch trials: Voice-face gender mismatch videos (NoGo, ~10% of trials)
 //
 // Version 1: MC first half -> MI second half
 // Version 2: MI first half -> MC second half
@@ -22,8 +23,10 @@ const CANVAS_SIZE = [720, 1280];
 
 // Experiment Parameters
 const PRMS = {
-    ntrls_prac: 28, // 20 inducer (10 F, 10 M: 8 major, 2 minor each) + 8 diagnostic (4 F, 4 M: 2 comp, 2 incomp each)
-    ntrls_exp: 56, // 40 inducer (20 F, 20 M: 16 major, 4 minor each) + 16 diagnostic (8 F, 8 M: 4 comp, 4 incomp each)
+    ntrls_prac: 32, // 20 inducer (10 F, 10 M) + 8 diagnostic (4 F, 4 M) + 4 catch (2 F, 2 M)
+    ntrls_exp: 62, // 40 inducer (20 F, 20 M) + 16 diagnostic (8 F, 8 M) + 6 catch (3 F, 3 M) -> ~9.7% catch
+    ncatch_prac: 4, // 2 F-face, 2 M-face catch trials per practice block
+    ncatch_exp: 6, // 3 F-face, 3 M-face catch trials per experimental block (~9.7% of 62 trials)
     nblks_prac: 2, // 1 practice block per half
     nblks_exp: 8, // 4 experimental blocks per half
     n_videos_per_type_speaker: 2, // distinct videos for comp and incomp per speaker
@@ -145,7 +148,10 @@ const TASK_INSTRUCTIONS = {
     stimulus: generate_formatted_html({
         text: `Im folgenden Experiment wird Ihnen in jedem Trial ein kurzes Video präsentiert.<br><br>
 Ihre Aufgabe ist es zu beurteilen, ob die Person im Video das Wort <b>JA</b> oder <b>NEIN</b> spricht.<br><br>
-Reagieren Sie bitte so schnell und so korrekt wie möglich:<br><br>
+<b>WICHTIG:</b> Wenn jedoch die Stimme <b>nicht</b> zum Geschlecht der Person im Video passt
+(z.B. eine männliche Stimme bei einer Frau oder eine weibliche Stimme bei einem Mann),
+dann drücken Sie <b>KEINE Taste</b> und warten Sie einfach ab!<br><br>
+Ansonsten reagieren Sie bitte so schnell und so korrekt wie möglich:<br><br>
 ${PRMS.resp_keys[0]}-Taste = ${PRMS.resp_mapping[0]}
 &ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp; 
 ${PRMS.resp_keys[1]}-Taste = ${PRMS.resp_mapping[1]}<br><br>
@@ -168,6 +174,7 @@ const BLOCK_START = {
         trial.stimulus = generate_formatted_html({
             text: `Block ${PRMS.cblk} von ${PRMS.nblks_prac + PRMS.nblks_exp}<br><br>
 Entscheiden Sie: Sagt die Person JA oder NEIN?<br><br>
+<b>AUSNAHME:</b> Wenn Stimme und Geschlecht der Person <u>nicht</u> zusammenpassen, <u>keine</u> Taste drücken!<br><br>
 ${PRMS.resp_keys[0]}-Taste = ${PRMS.resp_mapping[0]}
 &ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp;&ensp; 
 ${PRMS.resp_keys[1]}-Taste = ${PRMS.resp_mapping[1]}<br><br>
@@ -223,9 +230,28 @@ const VIDEOS_DIAGNOSTIC_HEAD = [
     "../../videos/M/Deutsch/Kopf/NeinKopfNein_m_processed.mp4",
 ];
 
+const VIDEOS_CATCH = [
+    "../../videos/GENDER_MISMATCH/sp_aff_hand_aff_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_hand_neg_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_hand_aff_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_hand_neg_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_head_aff_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_head_neg_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_head_aff_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_head_neg_f_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_hand_aff_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_hand_neg_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_hand_aff_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_hand_neg_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_head_aff_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_aff_head_neg_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_head_aff_m_processed.mp4",
+    "../../videos/GENDER_MISMATCH/sp_neg_head_neg_m_processed.mp4",
+];
+
 const PRELOAD_VIDEOS = {
     type: jsPsychPreload,
-    video: VIDEOS_INDUCE_THUMB.concat(VIDEOS_DIAGNOSTIC_HEAD),
+    video: VIDEOS_INDUCE_THUMB.concat(VIDEOS_DIAGNOSTIC_HEAD, VIDEOS_CATCH),
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -280,6 +306,7 @@ const PLAY_VIDEO = {
         proportion_condition: jsPsych.timelineVariable("proportion_condition"),
         exp_half: jsPsych.timelineVariable("exp_half"),
         gender: jsPsych.timelineVariable("gender"),
+        voice_gender: jsPsych.timelineVariable("voice_gender"),
     },
     video_scale: PRMS.video_scale,
     on_start: function (trial) {
@@ -300,19 +327,30 @@ function code_trial() {
     "use strict";
 
     let dat = jsPsych.data.get().last(1).values()[0];
-    dat.rt = dat.rt !== null ? dat.rt : PRMS.too_slow;
 
     let corr_code = 0;
-    let correct_key = jsPsych.pluginAPI.compareKeys(dat.response, dat.correct_key);
 
-    if (correct_key && dat.rt > PRMS.too_fast && dat.rt < PRMS.too_slow) {
-        corr_code = 1; // correct
-    } else if (!correct_key && dat.response !== null && dat.rt > PRMS.too_fast && dat.rt < PRMS.too_slow) {
-        corr_code = 2; // choice error
-    } else if (dat.rt >= PRMS.too_slow) {
-        corr_code = 3; // too slow
-    } else if (dat.rt <= PRMS.too_fast) {
-        corr_code = 4; // too fast
+    if (dat.correct_key === null) {
+        // CATCH TRIAL (NoGo)
+        if (dat.response === null) {
+            corr_code = 1; // correct NoGo
+        } else {
+            corr_code = 2; // false alarm
+        }
+    } else {
+        // NORMAL TRIAL (Go)
+        dat.rt = dat.rt !== null ? dat.rt : PRMS.too_slow;
+        let correct_key = jsPsych.pluginAPI.compareKeys(dat.response, dat.correct_key);
+
+        if (correct_key && dat.rt > PRMS.too_fast && dat.rt < PRMS.too_slow) {
+            corr_code = 1; // correct
+        } else if (!correct_key && dat.response !== null && dat.rt > PRMS.too_fast && dat.rt < PRMS.too_slow) {
+            corr_code = 2; // choice error
+        } else if (dat.rt >= PRMS.too_slow) {
+            corr_code = 3; // too slow
+        } else if (dat.rt <= PRMS.too_fast) {
+            corr_code = 4; // too fast
+        }
     }
 
     jsPsych.data.addDataToLastTrial({
@@ -395,27 +433,69 @@ const ITI = {
 
 // prettier-ignore
 const TRIAL_TABLE_INDUCE = [
-    { video: VIDEOS_INDUCE_THUMB[0], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F" },
-    { video: VIDEOS_INDUCE_THUMB[1], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F" },
-    { video: VIDEOS_INDUCE_THUMB[2], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F" },
-    { video: VIDEOS_INDUCE_THUMB[3], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F" },
-    { video: VIDEOS_INDUCE_THUMB[4], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M" },
-    { video: VIDEOS_INDUCE_THUMB[5], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M" },
-    { video: VIDEOS_INDUCE_THUMB[6], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M" },
-    { video: VIDEOS_INDUCE_THUMB[7], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M" },
+    { video: VIDEOS_INDUCE_THUMB[0], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_INDUCE_THUMB[1], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_INDUCE_THUMB[2], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_INDUCE_THUMB[3], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_INDUCE_THUMB[4], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_INDUCE_THUMB[5], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_INDUCE_THUMB[6], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_INDUCE_THUMB[7], item_type: "inducer", stim_modality: "thumb", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M", voice_gender: "M" },
 ];
 
 // prettier-ignore
 const TRIAL_TABLE_DIAGNOSTIC = [
-    { video: VIDEOS_DIAGNOSTIC_HEAD[0], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[1], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[2], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[3], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[4], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[5], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[6], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M" },
-    { video: VIDEOS_DIAGNOSTIC_HEAD[7], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[0], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[1], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[2], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[3], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "F", voice_gender: "F" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[4], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[5], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "yes", gesture: "no", comp: "incomp", aff_neg: "aff", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Ja")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[6], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M", voice_gender: "M" },
+    { video: VIDEOS_DIAGNOSTIC_HEAD[7], item_type: "diagnostic", stim_modality: "head", resp_modality: "voice", voice: "no", gesture: "no", comp: "comp", aff_neg: "neg", correct_key: PRMS.resp_keys[PRMS.resp_mapping.indexOf("Nein")], gender: "M", voice_gender: "M" },
 ];
+
+// prettier-ignore
+const TRIAL_TABLE_CATCH = [
+    { video: VIDEOS_CATCH[0],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp",   aff_neg: "aff", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[1],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no",  comp: "incomp", aff_neg: "aff", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[2],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "no",  gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[3],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "no",  gesture: "no",  comp: "comp",   aff_neg: "neg", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[4],  item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp",   aff_neg: "aff", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[5],  item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "yes", gesture: "no",  comp: "incomp", aff_neg: "aff", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[6],  item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "no",  gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[7],  item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "no",  gesture: "no",  comp: "comp",   aff_neg: "neg", correct_key: null, gender: "F", voice_gender: "M" },
+    { video: VIDEOS_CATCH[8],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp",   aff_neg: "aff", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[9],  item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "yes", gesture: "no",  comp: "incomp", aff_neg: "aff", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[10], item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "no",  gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[11], item_type: "catch", stim_modality: "thumb", resp_modality: "voice", voice: "no",  gesture: "no",  comp: "comp",   aff_neg: "neg", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[12], item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "yes", gesture: "yes", comp: "comp",   aff_neg: "aff", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[13], item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "yes", gesture: "no",  comp: "incomp", aff_neg: "aff", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[14], item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "no",  gesture: "yes", comp: "incomp", aff_neg: "neg", correct_key: null, gender: "M", voice_gender: "F" },
+    { video: VIDEOS_CATCH[15], item_type: "catch", stim_modality: "head",  resp_modality: "voice", voice: "no",  gesture: "no",  comp: "comp",   aff_neg: "neg", correct_key: null, gender: "M", voice_gender: "F" },
+];
+
+// Shuffled without-replacement bags per face gender so all 16 mismatch videos
+// are sampled evenly (across 8 exp blocks: 24 F + 24 M = every video exactly 3x)
+const CATCH_BAGS = {
+    prac: { F: [], M: [] },
+    exp: { F: [], M: [] },
+};
+
+function draw_catch_trials(gender, n, is_prac, condition, exp_half) {
+    "use strict";
+    const phase = is_prac ? "prac" : "exp";
+    let bag = CATCH_BAGS[phase][gender];
+    let drawn = [];
+    for (let i = 0; i < n; i++) {
+        if (bag.length === 0) {
+            bag = shuffle(TRIAL_TABLE_CATCH.filter((t) => t.gender === gender));
+            CATCH_BAGS[phase][gender] = bag;
+        }
+        drawn.push({ ...bag.pop(), half_congruency: condition, proportion_condition: condition, exp_half: exp_half });
+    }
+    return drawn;
+}
 
 function create_block_trials(condition, is_prac, exp_half) {
     "use strict";
@@ -432,6 +512,11 @@ function create_block_trials(condition, is_prac, exp_half) {
     // Prac: 4 per speaker -> 2 comp (1 per video), 2 incomp (1 per video) = 50/50 ratio
     const n_diag_comp = is_prac ? 2 : 4;
     const n_diag_incomp = is_prac ? 2 : 4;
+
+    // Catch counts per speaker (face gender):
+    // Exp: 3 per speaker -> 6 catch of 62 trials (~9.7%)
+    // Prac: 2 per speaker -> 4 catch of 32 trials (12.5%)
+    const n_catch_per_gender = (is_prac ? PRMS.ncatch_prac : PRMS.ncatch_exp) / 2;
 
     for (let gender of ["F", "M"]) {
         // 1. INDUCER TRIALS
@@ -462,6 +547,9 @@ function create_block_trials(condition, is_prac, exp_half) {
 
         for (let i = 0; i < reps_diag_comp; i++) trials = trials.concat(diag_comp);
         for (let i = 0; i < reps_diag_incomp; i++) trials = trials.concat(diag_incomp);
+
+        // 3. CATCH TRIALS (Voice-face gender mismatch, NoGo)
+        trials = trials.concat(draw_catch_trials(gender, n_catch_per_gender, is_prac, condition, exp_half));
     }
 
     return shuffle(trials);
