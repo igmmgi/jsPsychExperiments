@@ -15,11 +15,7 @@
 //                       Initialize jsPsych                           //
 ////////////////////////////////////////////////////////////////////////
 const jsPsych = initJsPsych({
-    on_finish: function () {
-        const prolific_code = "C1OYPSA2";
-        const prolific_url = `https://app.prolific.com/submissions/complete?cc=${prolific_code}`;
-        // window.location.assign(prolific_url);
-    },
+    on_finish: function () {},
 });
 
 ////////////////////////////////////////////////////////////////////////
@@ -597,11 +593,27 @@ function create_flanker_block_timeline(ntrials) {
 ////////////////////////////////////////////////////////////////////////
 //                              Save Data                             //
 ////////////////////////////////////////////////////////////////////////
-function save() {
+let SESSION_TOKEN = null;
+let COMPLETION_RESULT = { ok: false, verified: false, completion_code: null, completion_url: null };
+const SESSION_TOKEN_PROMISE =
+    typeof start_session_server === "function"
+        ? start_session_server("/Common8+/start_session.php", DIR_NAME).then((tok) => {
+              SESSION_TOKEN = tok;
+              return tok;
+          })
+        : Promise.resolve(null);
+
+async function save() {
     jsPsych.data.addProperties({ vp_num: VP_NUM });
     const data_fn = `${DIR_NAME}data/${EXP_NAME}_${VP_NUM}`;
     const interaction_fn = `${DIR_NAME}interaction_data/${EXP_NAME}_interaction_${VP_NUM}`;
-    if (typeof save_data_server === "function") {
+    await SESSION_TOKEN_PROMISE;
+    if (typeof save_data_server_async === "function") {
+        COMPLETION_RESULT = await save_data_server_async("/Common8+/write_data.php", data_fn, { stim: "flanker" }, {
+            session_token: SESSION_TOKEN,
+            completion_type: "full",
+        });
+    } else if (typeof save_data_server === "function") {
         save_data_server("/Common8+/write_data.php", data_fn, { stim: "flanker" });
     }
     if (typeof save_interaction_data === "function") {
@@ -614,7 +626,10 @@ function save() {
 
 const SAVE_DATA = {
     type: jsPsychCallFunction,
-    func: save,
+    async: true,
+    func: function (done) {
+        save().finally(done);
+    },
     post_trial_gap: 500,
 };
 
@@ -626,22 +641,27 @@ const END_SCREEN = {
     response_ends_trial: true,
     choices: [" "],
     stimulus: function () {
+        const code_block = COMPLETION_RESULT.completion_code
+            ? `<div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; margin: 25px 0;">
+                    <p style="margin: 0; font-size: 18px; color: #0f172a;">Your Prolific Completion Code is: <b style="color: #2563eb;">${COMPLETION_RESULT.completion_code}</b></p>
+                </div>`
+            : `<div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; margin: 25px 0;">
+                    <p style="margin: 0; font-size: 16px; color: #0f172a;">Your responses have been recorded. If you were not redirected automatically, please contact the researcher via Prolific.</p>
+                </div>`;
         return `
             <div class="instruction-card">
                 <div class="instruction-header">Experiment Completed!</div>
                 <p>Thank you very much for your participation in this study!</p>
                 <p>Your data have been successfully saved.</p>
-                
-                <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; margin: 25px 0;">
-                    <p style="margin: 0; font-size: 18px; color: #0f172a;">Your Prolific Completion Code is: <b style="color: #2563eb;">C1OYPSA2</b></p>
-                </div>
-                
+                ${code_block}
                 <p>Press the <b>SPACEBAR</b> to complete the study.</p>
             </div>
         `;
     },
     on_finish: function () {
-        window.location.replace("https://app.prolific.com/submissions/complete?cc=C1OYPSA2");
+        if (COMPLETION_RESULT.completion_url) {
+            window.location.replace(COMPLETION_RESULT.completion_url);
+        }
     },
     post_trial_gap: 500,
 };

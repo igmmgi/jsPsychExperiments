@@ -29,6 +29,65 @@ function save_data_server(
     xhr.send(JSON.stringify({ filename: filename, filedata: dat }));
 }
 
+async function start_session_server(url, exp_dir) {
+    try {
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ exp: exp_dir }),
+        });
+        if (!resp.ok) return null;
+        const json = await resp.json();
+        return typeof json.session_token === "string" ? json.session_token : null;
+    } catch (_err) {
+        return null;
+    }
+}
+
+async function save_data_server_async(
+    url,
+    filename,
+    rows = {},
+    {
+        filetype = "csv",
+        colsToIgnore = ["stimulus", "trial_type", "internal_node_id", "trial_index", "time_elapsed"],
+        session_token = null,
+        completion_type = "full",
+    } = {},
+) {
+    let dat;
+    if (filetype === "csv") {
+        dat = jsPsych.data.get().filter(rows).ignore(colsToIgnore).csv();
+    } else if (filetype === "json") {
+        dat = jsPsych.data.get().filter(rows).ignore(colsToIgnore).json(true);
+    }
+    const payload = {
+        filename: filename,
+        filedata: dat,
+        session_token: session_token,
+        completion_type: completion_type,
+    };
+    try {
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        if (!resp.ok) {
+            return { ok: false, verified: false, completion_code: null, completion_url: null };
+        }
+        const json = await resp.json();
+        return {
+            ok: true,
+            verified: Boolean(json.verified),
+            completion_code: json.completion_code || null,
+            completion_url: json.completion_url || null,
+        };
+    } catch (_err) {
+        return { ok: false, verified: false, completion_code: null, completion_url: null };
+    }
+}
+
 function save_data_local(
     filename,
     rows = {},

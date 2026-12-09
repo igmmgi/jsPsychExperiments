@@ -653,12 +653,30 @@ const DIR_NAME = get_dir_name();
 const EXP_NAME = get_file_name();
 const VP_NUM = get_time();
 
-function save() {
+let SESSION_TOKEN = null;
+let COMPLETION_RESULT = { ok: false, verified: false, completion_code: null, completion_url: null };
+const SESSION_TOKEN_PROMISE =
+    typeof start_session_server === "function"
+        ? start_session_server("/Common8+/start_session.php", DIR_NAME).then((tok) => {
+              SESSION_TOKEN = tok;
+              return tok;
+          })
+        : Promise.resolve(null);
+
+async function save(completion_type = "full") {
     jsPsych.data.addProperties({ vp_num: VP_NUM });
 
     const data_fn = `${DIR_NAME}data/version${VERSION}/${EXP_NAME}_${VP_NUM}`;
     const interaction_fn = `${DIR_NAME}interaction_data/version${VERSION}/${EXP_NAME}_interaction_${VP_NUM}`;
-    save_data_server("/Common8+/write_data.php", data_fn, { stim_type: "gc" });
+    await SESSION_TOKEN_PROMISE;
+    if (typeof save_data_server_async === "function") {
+        COMPLETION_RESULT = await save_data_server_async("/Common8+/write_data.php", data_fn, { stim_type: "gc" }, {
+            session_token: SESSION_TOKEN,
+            completion_type: completion_type,
+        });
+    } else {
+        save_data_server("/Common8+/write_data.php", data_fn, { stim_type: "gc" });
+    }
     save_interaction_data("/Common8+/write_data.php", interaction_fn);
     if (SIMULATION_MODE) {
         save_data_local(data_fn, { stim_type: "gc" });
@@ -667,37 +685,66 @@ function save() {
 
 const SAVE_DATA = {
     type: jsPsychCallFunction,
-    func: save,
+    async: true,
+    func: function (done) {
+        save("full").finally(done);
+    },
+    post_trial_gap: 1000,
+};
+
+const SAVE_DATA_EARLY_EXIT = {
+    type: jsPsychCallFunction,
+    async: true,
+    func: function (done) {
+        save("early_exit").finally(done);
+    },
     post_trial_gap: 1000,
 };
 
 const END_SCREEN = {
     type: jsPsychHtmlKeyboardResponse,
-    stimulus:
-        "<p><strong>Experiment beendet! Vielen Dank für Ihre Teilnahme!</strong></p>" +
-        "<p><strong>Mit der Leertaste gelangen Sie zurück zu Prolific, wo Ihnen die Vergütung gutgeschrieben wird.</strong></p>",
+    stimulus: function () {
+        const code_line = COMPLETION_RESULT.completion_code
+            ? `<p><strong>Ihr Prolific-Abschlusscode lautet: ${COMPLETION_RESULT.completion_code}</strong></p>` +
+              `<p><strong>Mit der Leertaste gelangen Sie zurück zu Prolific, wo Ihnen die Vergütung gutgeschrieben wird.</strong></p>`
+            : `<p><strong>Ihre Daten wurden gespeichert. Falls keine automatische Weiterleitung erfolgt, kontaktieren Sie bitte die Versuchsleitung über Prolific.</strong></p>` +
+              `<p><strong>Drücken Sie die Leertaste, um das Fenster zu schließen.</strong></p>`;
+        return `<p><strong>Experiment beendet! Vielen Dank für Ihre Teilnahme!</strong></p>` + code_line;
+    },
     response_ends_trial: true,
     choices: [" "],
     on_finish: function () {
-        window.location.replace("XXX:link end for full experiment");
+        if (COMPLETION_RESULT.completion_url) {
+            window.location.replace(COMPLETION_RESULT.completion_url);
+        }
     },
 };
 
 const EARLY_EXIT_SCREEN = {
     type: jsPsychHtmlKeyboardResponse,
-    stimulus:
-        "<p><strong>Experiment beendet!</strong></p>" +
-        "<p><strong>Da Probleme mit dem Video aufgetreten sind, kann das Experiment leider nicht fortgesetzt werden.</strong></p>" +
-        "<p><strong>Mit der Leertaste gelangen Sie zurück zu Prolific.</strong></p>",
+    stimulus: function () {
+        const code_line = COMPLETION_RESULT.completion_code
+            ? `<p><strong>Ihr Prolific-Code lautet: ${COMPLETION_RESULT.completion_code}</strong></p>` +
+              `<p><strong>Mit der Leertaste gelangen Sie zurück zu Prolific.</strong></p>`
+            : `<p><strong>Ihre Daten wurden gespeichert. Bitte kontaktieren Sie die Versuchsleitung über Prolific.</strong></p>` +
+              `<p><strong>Drücken Sie die Leertaste, um das Experiment zu beenden.</strong></p>`;
+        return (
+            `<p><strong>Experiment beendet!</strong></p>` +
+            `<p><strong>Da Probleme mit dem Video aufgetreten sind, kann das Experiment leider nicht fortgesetzt werden.</strong></p>` +
+            code_line
+        );
+    },
     response_ends_trial: true,
     choices: [" "],
     on_finish: function () {
-        window.location.replace("XXX: link for end of practice problems");
+        if (COMPLETION_RESULT.completion_url) {
+            window.location.replace(COMPLETION_RESULT.completion_url);
+        }
     },
 };
 
 const EARLY_EXIT_CONDITIONAL = {
-    timeline: [SAVE_DATA, EARLY_EXIT_SCREEN],
+    timeline: [SAVE_DATA_EARLY_EXIT, EARLY_EXIT_SCREEN],
     conditional_function: function () {
         let last_survey = jsPsych.data.get().last(1).values()[0];
         return last_survey.response && last_survey.response["TechnicalQuestion"] === "Ja";
