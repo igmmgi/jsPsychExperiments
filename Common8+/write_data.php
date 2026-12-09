@@ -6,8 +6,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit('Method Not Allowed');
 }
 
-// Block cross-site CSRF requests when an Origin header is sent by the browser
-if (!empty($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN'] !== 'null') {
+// Block cross-site CSRF requests (including sandboxed Origin: null) when an Origin header is sent
+if (!empty($_SERVER['HTTP_ORIGIN'])) {
     $origin_host = parse_url($_SERVER['HTTP_ORIGIN'], PHP_URL_HOST);
     $server_host = explode(':', $_SERVER['HTTP_HOST'] ?? '')[0];
     if (!is_string($origin_host) || strcasecmp($origin_host, $server_host) !== 0) {
@@ -171,7 +171,7 @@ function consume_nonce(string $dir, string $nonce, int $max_age_sec): bool {
     $used[$nonce] = $now;
     ftruncate($fh, 0);
     rewind($fh);
-    fwrite($fh, json_encode($used));
+    fwrite($fh, (string)json_encode($used));
     fflush($fh);
     flock($fh, LOCK_UN);
     fclose($fh);
@@ -196,7 +196,8 @@ if ($is_primary_data && $session_token !== '' && is_file($cfg_path)) {
     $cfg = require $cfg_path;
     $secret = is_string($cfg['secret'] ?? null) ? $cfg['secret'] : '';
     $max_age = isset($cfg['max_token_age_sec']) ? (int)$cfg['max_token_age_sec'] : 14400;
-    $exp_key = $bucket . '/' . $exp_sub_path;
+    $canonical_sub = str_replace(DIRECTORY_SEPARATOR, '/', ltrim(substr($real_exp_dir, strlen($real_bucket)), '/\\'));
+    $exp_key = $bucket . '/' . $canonical_sub;
     $rule = $cfg['experiments'][$exp_key][$completion_type] ?? null;
 
     if (
@@ -224,11 +225,24 @@ if ($is_primary_data && $session_token !== '' && is_file($cfg_path)) {
                 $min_rows = isset($rule['min_rows']) ? (int)$rule['min_rows'] : 0;
                 $data_rows = count_csv_data_rows($data);
 
+                $nonce_dir = $real_exp_dir . DIRECTORY_SEPARATOR . 'data';
+                if (!is_dir($nonce_dir)) {
+                    @mkdir($nonce_dir, 0750, true);
+                }
+                $nonce_htaccess = $nonce_dir . DIRECTORY_SEPARATOR . '.htaccess';
+                if (is_dir($nonce_dir) && !file_exists($nonce_htaccess)) {
+                    @file_put_contents(
+                        $nonce_htaccess,
+                        "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n",
+                        LOCK_EX
+                    );
+                }
+
                 if (
                     $elapsed >= $min_dur &&
                     $elapsed <= $max_age &&
                     $data_rows >= $min_rows &&
-                    consume_nonce($target_dir, $payload['nonce'], $max_age)
+                    consume_nonce($nonce_dir, $payload['nonce'], $max_age)
                 ) {
                     $code = is_string($rule['code'] ?? null) ? $rule['code'] : '';
                     $url = is_string($rule['url'] ?? null) ? $rule['url'] : '';

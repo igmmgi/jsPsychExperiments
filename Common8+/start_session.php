@@ -6,8 +6,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit('Method Not Allowed');
 }
 
-// Block cross-site CSRF requests when an Origin header is sent by the browser
-if (!empty($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN'] !== 'null') {
+// Block cross-site CSRF requests (including sandboxed Origin: null) when an Origin header is sent
+if (!empty($_SERVER['HTTP_ORIGIN'])) {
     $origin_host = parse_url($_SERVER['HTTP_ORIGIN'], PHP_URL_HOST);
     $server_host = explode(':', $_SERVER['HTTP_HOST'] ?? '')[0];
     if (!is_string($origin_host) || strcasecmp($origin_host, $server_host) !== 0) {
@@ -62,6 +62,9 @@ if (
     exit;
 }
 
+$canonical_sub = str_replace(DIRECTORY_SEPARATOR, '/', ltrim(substr($real_exp_dir, strlen($real_bucket)), '/\\'));
+$canonical_exp = $m[1] . '/' . $canonical_sub;
+
 $cfg_path = __DIR__ . DIRECTORY_SEPARATOR . 'completion_codes.php';
 if (!is_file($cfg_path)) {
     echo json_encode(['session_token' => null]);
@@ -75,8 +78,8 @@ if (!is_string($secret) || strlen($secret) < 32 || strpos($secret, 'REPLACE_WITH
     exit;
 }
 
-$payload = json_encode([
-    'exp' => $exp,
+$payload = (string)json_encode([
+    'exp' => $canonical_exp,
     'ts' => time(),
     'nonce' => bin2hex(random_bytes(12)),
 ]);

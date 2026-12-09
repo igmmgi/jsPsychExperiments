@@ -438,7 +438,7 @@ function code_trial() {
     });
 
     if (jsPsych.pluginAPI.compareKeys(dat.response, "escape")) {
-        jsPsych.endExperiment("Experiment aborted by participant.");
+        jsPsych.abortExperiment("Experiment aborted by participant.");
     }
 }
 

@@ -739,6 +739,8 @@ const EARLY_EXIT_SCREEN = {
     on_finish: function () {
         if (COMPLETION_RESULT.completion_url) {
             window.location.replace(COMPLETION_RESULT.completion_url);
+        } else {
+            jsPsych.abortExperiment("Experiment beendet.");
         }
     },
 };
@@ -816,12 +818,11 @@ function generate_exp() {
         }
     }
 
-    // Debriefing and final save
+    // Debriefing and final save (save completes before END_SCREEN is displayed)
     if (!SIMULATION_MODE) {
         exp.push(mouse_cursor(true));
         exp.push(AUDIO_QUESTION_EXPLANATION);
         exp.push(AUDIO_QUESTION);
-        exp.push(end_message());
         exp.push(fullscreen(false));
     }
     exp.push(SAVE_DATA);
