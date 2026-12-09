@@ -1,0 +1,54 @@
+LanguageSwitching / Exp1 - Notes
+
+Wordlist Checks (Choon_wordlist.xlsx -> wordlist.js)
+----------------------------------------------------
+
+1. Identical English/German Cognate
+- ID 60: gazelle (eng) / Gazelle (ger) - both render identically as GAZELLE in uppercase.
+  The Methods section states that identical words across English and German (e.g., zebra, avocado)
+  were excluded to avoid language ambiguity, so this item should likely be replaced.
+
+2. German Words Exceeding Length-Matching Limit (|len(eng) - len(ger)| <= 2)
+- The longest English word in the 160-word pool is 12 characters (so any German word > 14 characters
+  cannot be paired with any English word within +/- 2 characters).
+- Two German words exceed 14 characters:
+  - ID 110: Schraubenzieher (15 chars) / screwdriver (11 chars)
+  - ID 143: Schaufensterpuppe (17 chars) / mannequin (9 chars)
+- Current handling in LanguageSwitchingExp1.js: To guarantee strict |len(eng) - len(ger)| <= 2 on
+  100% of Free-block pairs, concepts 110 and 143 are always placed on the English side (SCREWDRIVER,
+  MANNEQUIN) during Free blocks - meaning SCHRAUBENZIEHER and SCHAUFENSTERPUPPE never appear in
+  Free/Forced blocks (only potentially in the end manipulation check).
+- Options: Replace those two German words with shorter alternatives (<= 14 chars), accept that they
+  only appear in English, or relax PRMS.max_len_diff to 3-5 for rare long words.
+
+3. Uppercase ß Preservation
+- Three German words contain ß:
+  - Strauß -> STRAUß (6 chars)
+  - Reißnagel -> REIßNAGEL (9 chars)
+  - Floß -> FLOß (4 chars)
+- to_upper_keep_eszett() preserves ß (instead of converting to SS) while uppercasing all other
+  characters (including ä/ö/ü -> Ä/Ö/Ü).
+
+4. High-Similarity Near-Cognates (for review)
+Not identical in spelling, so language is still distinguishable, but worth double-checking against
+the Methods criteria (string similarity >= 0.80):
+- ID 13:  goldfish / Goldfisch
+- ID 151: saxophone / Saxophon
+- ID 107: sandal / Sandale
+- ID 4:   bacterium / Bakterium
+- ID 67:  llama / Lama
+- ID 112: sock / Socke
+- ID 43:  antelope / Antilope
+- ID 86:  cassette / Kassette
+- ID 68:  octopus / Oktopus
+- ID 72:  penguin / Pinguin
+- ID 91:  compass / Kompass
+- ID 17:  insect / Insekt
+- ID 152: shield / Schild
+- ID 21:  mosquito / Moskito
+- ID 48:  camel / Kamel
+- ID 50:  chimpanzee / Schimpanse
+- ID 59:  elephant / Elefant
+- ID 78:  swan / Schwan
+- ID 108: scalpel / Skalpell
+- ID 133: comet / Komet
