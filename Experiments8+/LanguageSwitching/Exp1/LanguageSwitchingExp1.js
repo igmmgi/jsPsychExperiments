@@ -712,6 +712,7 @@ const FREE_STIMULUS = {
     canvas_size: CANVAS_SIZE,
     choices: PRMS.resp_keys,
     response_ends_trial: true,
+    wait_for_key_release: true,
     trial_duration: PRMS.too_slow,
     data: {
         stim_type: "ls",
@@ -756,6 +757,7 @@ const FORCED_STIMULUS = {
     canvas_size: CANVAS_SIZE,
     choices: PRMS.resp_keys,
     response_ends_trial: true,
+    wait_for_key_release: true,
     trial_duration: PRMS.too_slow,
     data: {
         stim_type: "ls",
@@ -911,7 +913,9 @@ function save() {
     });
 
     const data_fn = `${DIR_NAME}data/version${VERSION}/${EXP_NAME}_${VP_NUM}`;
+    const interaction_fn = `${DIR_NAME}interaction_data/version${VERSION}/${EXP_NAME}_interaction_${VP_NUM}`;
     save_data_server("/Common8+/write_data.php", data_fn, { stim_type: "ls" });
+    save_interaction_data("/Common8+/write_data.php", interaction_fn);
     if (SIMULATION_MODE) {
         save_data_local(data_fn, { stim_type: "ls" });
     }

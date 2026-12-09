@@ -308,13 +308,15 @@ const PLAY_VIDEO = {
         gender: jsPsych.timelineVariable("gender"),
         voice_gender: jsPsych.timelineVariable("voice_gender"),
     },
-    video_scale: PRMS.video_scale,
+    width: Math.round(960 * PRMS.video_scale),
+    height: Math.round(540 * PRMS.video_scale),
     on_start: function (trial) {
         "use strict";
         trial.stimulus = [jsPsych.evaluateTimelineVariable("video")];
     },
     choices: PRMS.resp_keys,
     response_ends_trial: true,
+    wait_for_key_release: true,
     trial_ends_after_video: false,
     trial_duration: PRMS.too_slow,
     on_finish: function () {
@@ -655,7 +657,9 @@ function save() {
     jsPsych.data.addProperties({ vp_num: VP_NUM });
 
     const data_fn = `${DIR_NAME}data/version${VERSION}/${EXP_NAME}_${VP_NUM}`;
+    const interaction_fn = `${DIR_NAME}interaction_data/version${VERSION}/${EXP_NAME}_interaction_${VP_NUM}`;
     save_data_server("/Common8+/write_data.php", data_fn, { stim_type: "gc" });
+    save_interaction_data("/Common8+/write_data.php", interaction_fn);
     if (SIMULATION_MODE) {
         save_data_local(data_fn, { stim_type: "gc" });
     }

@@ -455,6 +455,7 @@ const FLANKER_STIMULUS = {
     canvas_size: CANVAS_SIZE,
     trial_duration: PRMS.stim_dur,
     response_ends_trial: true,
+    wait_for_key_release: true,
     choices: ["q", "p", "escape"],
     stimulus: function (c) {
         const ctx = c.getContext("2d");
@@ -599,8 +600,12 @@ function create_flanker_block_timeline(ntrials) {
 function save() {
     jsPsych.data.addProperties({ vp_num: VP_NUM });
     const data_fn = `${DIR_NAME}data/${EXP_NAME}_${VP_NUM}`;
+    const interaction_fn = `${DIR_NAME}interaction_data/${EXP_NAME}_interaction_${VP_NUM}`;
     if (typeof save_data_server === "function") {
         save_data_server("/Common8+/write_data.php", data_fn, { stim: "flanker" });
+    }
+    if (typeof save_interaction_data === "function") {
+        save_interaction_data("/Common8+/write_data.php", interaction_fn);
     }
     if (SIMULATION_MODE && typeof save_data_local === "function") {
         save_data_local(data_fn, { stim: "flanker" });
